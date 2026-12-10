@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<meta name="claude:search" content="An options volatility dashboard: implied-volatility smiles by expiry, ATM term structure, 25-delta risk reversal and butterfly, a 3D vol surface, dealer gamma exposure by strike and open interest. Laid out as ruled panels in white, emerald and pale pink, like a printed medicine box. Similar to a trading desk vol monitor or an options analytics screen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a trading-desk monitor, terse and exact; the finding is the title.
+   IDEA: a printed medicine box: the page is cut into ruled rectangles, each panel one dose of information.
+   PICTURE: the IV smile of the chosen expiry, bid/ask band and all, fills the first screen beside an emerald picker panel.
+   COLOUR and TYPE: white, black rules, emerald #00a86b for calls and the picker block, pink for puts and the warning block; Schibsted Grotesk 800/400.
+   LAYOUT: a 12-column grid of ruled cells; smile 8 + picker 4, then pairs, surface full width, table, method notes. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#e6f4ec);--mute:light-dark(#5b615e,#9db5a8);
+  --rule:light-dark(#0b0b0b,#2f5a46);--grid:light-dark(#e6e8e7,#143024);
+  --em:light-dark(#00a86b,#1fcf8b);--emblk:light-dark(#00a86b,#0b5a3a);--emink:light-dark(#ffffff,#eafff5);
+  --pk:light-dark(#d6336c,#ff8fb3);--pkblk:light-dark(#ffd6e0,#3b1525);--pkink:light-dark(#3b0a1c,#ffd6e0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,40px) max(4vw,14px) 48px}
+h1{font-weight:800;font-size:clamp(28px,4.2vw,46px);line-height:1.05;letter-spacing:-.02em;margin:6px 0 0;text-wrap:balance;max-width:24ch}
+h2{font-size:17px;font-weight:700;margin:0 0 2px}
+.sub{color:var(--mute);font-size:14px;margin:0}
+.box{border:2px solid var(--rule);display:grid;grid-template-columns:repeat(12,minmax(0,1fr));margin-top:22px}
+.cell{border-right:2px solid var(--rule);border-bottom:2px solid var(--rule);padding:16px 18px;grid-column:span 6}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c8{grid-column:span 8}.c12{grid-column:span 12}
+.box>.end{border-right:0}.box>.last{border-bottom:0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0}
+.kpi{padding:14px 18px;border-right:2px solid var(--rule);border-bottom:2px solid var(--rule)}.kpi:nth-child(4n){border-right:0}.kpi:nth-last-child(-n+4){border-bottom:0}
+.kpi b{display:block;font-size:clamp(24px,2.6vw,32px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.warn{background:var(--pkblk);color:var(--pkink);font-size:14px}
+.warn code{font-weight:700}
+.pick{background:var(--emblk);color:var(--emink)}
+.pick .sub{color:inherit;opacity:.85}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}
+.chips button{font:inherit;font-size:14px;min-height:44px;padding:0 12px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--emink);color:var(--emblk);font-weight:700}
+.chips button:focus-visible,.seg button:focus-visible{outline:3px solid var(--pk);outline-offset:2px}
+.stat{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:15px;margin:0}
+.stat dt{opacity:.85}.stat dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.seg{display:inline-flex;border:2px solid var(--rule);margin:8px 0 0}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px}
+.fig{position:relative;min-height:340px;margin-top:8px}.fig.tall{min-height:460px}
+.fig>div{position:absolute;inset:0}
+.loading{color:var(--mute);font-size:14px;padding-top:40px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
+th{font-weight:700;border-bottom:2px solid var(--rule)}th:first-child,td:first-child{text-align:left}
+tr.on td{background:var(--pkblk);color:var(--pkink)}
+.neg{color:var(--pk)}.pos{color:var(--em)}
+.notes{columns:2 320px;column-gap:32px;font-size:15px}.notes p{margin:0 0 10px;break-inside:avoid}
+details{margin-top:6px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+pre{background:var(--grid);padding:12px 14px;font-size:13px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:860px){.c3,.c4,.c8,.cell{grid-column:span 12;border-right:0}}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(n){border-right:2px solid var(--rule);border-bottom:2px solid var(--rule)}.kpi:nth-child(2n){border-right:0}.kpi:nth-last-child(-n+2){border-bottom:0}table{font-size:13px}.fig{min-height:300px}.fig.tall{min-height:360px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="sub" id="line">Options volatility monitor</p>
+  <h1 id="title">Loading the chain…</h1>
+
+  <div class="box" id="top">
+    <div class="cell c12 warn end" id="warn" hidden></div>
+    <div class="cell c12 kpis end" id="kpis"></div>
+
+    <div class="cell c8">
+      <div class="head">
+        <div><h2>Implied-volatility smile</h2><p class="sub">Mid-price IV per strike; the shaded band runs from bid IV to ask IV. Other expiries in grey.</p></div>
+        <div class="seg" role="group" aria-label="Smile x-axis" id="axis">
+          <button data-x="kf" aria-pressed="true">K / F</button><button data-x="strike">Strike</button><button data-x="delta">Delta</button>
+        </div>
+      </div>
+      <div class="fig tall"><div id="smile"></div></div>
+    </div>
+    <div class="cell c4 pick end">
+      <h2>Expiry</h2><p class="sub">Choose the smile to focus.</p>
+      <div class="chips" id="chips" role="group" aria-label="Expiry"></div>
+      <dl class="stat" id="estat"></dl>
+    </div>
+
+    <div class="cell">
+      <h2>ATM term structure</h2><p class="sub">At-the-money IV by days to expiry, with the expected move from the ATM straddle.</p>
+      <div class="fig"><div id="term"></div></div>
+    </div>
+    <div class="cell end">
+      <h2>Skew by tenor</h2><p class="sub">25Δ risk reversal (call minus put IV) and 25Δ butterfly, in vol points.</p>
+      <div class="fig"><div id="skew"></div></div>
+    </div>
+
+    <div class="cell c12 end">
+      <h2>Volatility surface</h2><p class="sub">IV by call delta and days to expiry: puts on the right (high N(d1) = low strikes), calls on the left. Drag to rotate.</p>
+      <div class="fig tall"><div id="surf"></div></div>
+    </div>
+
+    <div class="cell">
+      <h2>Dealer gamma by strike</h2><p class="sub">$ of delta to hedge per 1% move, assuming dealers are long calls and short puts.</p>
+      <div class="fig"><div id="gex"></div></div>
+    </div>
+    <div class="cell end">
+      <h2>Gamma profile</h2><p class="sub">Total dealer gamma if spot moved, holding each strike's IV. The zero line is the flip.</p>
+      <div class="fig"><div id="prof"></div></div>
+    </div>
+
+    <div class="cell c12 end">
+      <h2>Open interest by strike</h2><p class="sub">Calls above the line, puts below, all expiries.</p>
+      <div class="fig"><div id="oi"></div></div>
+    </div>
+
+    <div class="cell c12 end">
+      <h2>Expiry summary</h2>
+      <div class="scroll"><table id="tbl"></table></div>
+    </div>
+
+    <div class="cell c12 end last">
+      <h2>Method</h2>
+      <div class="notes">
+        <p><b>Forward.</b> Each expiry's forward comes from put-call parity, F = K + (C − P)/D, at the three strikes where calls and puts are closest in price. Dividends and borrow are inside the forward, so no dividend yield is assumed.</p>
+        <p><b>Implied vol.</b> Solved from the bid/ask mid of out-of-the-money options only (puts below F, calls above), with a safeguarded Newton solver on the Black-76 price. Quotes with no bid or a spread over 60% of mid are dropped.</p>
+        <p><b>Skew metrics.</b> 25Δ wings are read off the smile against forward delta. Risk reversal = IV(25Δ call) − IV(25Δ put); butterfly = average wing IV − ATM IV. Constant-maturity 30D/90D values interpolate total variance in time.</p>
+        <p><b>Dealer gamma.</b> Gamma × open interest × 100 × S² × 1%, calls positive and puts negative. The flip level is where the summed gamma, repriced at other spot levels, changes sign. This is a convention, not knowledge of real dealer positions.</p>
+      </div>
+      <details>
+        <summary>Run it on live data</summary>
+        <pre><code>pip install -r requirements.txt
+python build.py --ticker SPY          # delayed quotes via yfinance
+python build.py --csv my_chain.csv --ticker XYZ --spot 123.45</code></pre>
+      </details>
+    </div>
+  </div>
+</div>
+<i id="probe-ink" style="color:var(--ink)" hidden></i><i id="probe-mute" style="color:var(--mute)" hidden></i><i id="probe-grid" style="color:var(--grid)" hidden></i><i id="probe-em" style="color:var(--em)" hidden></i><i id="probe-pk" style="color:var(--pk)" hidden></i><i id="probe-emink" style="color:var(--emink)" hidden></i>
+<script type="application/json" id="data">/*__DATA__*/</script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = (x, d = 1) => x == null ? '–' : (x * 100).toFixed(d) + '%';
+const vp = (x, d = 1) => x == null ? '–' : (x > 0 ? '+' : '') + (x * 100).toFixed(d);
+const money = (x, d = 2) => x == null ? '–' : '$' + x.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const bn = x => x == null ? '–' : (x < 0 ? '−' : '+') + '$' + Math.abs(x / 1e9).toFixed(2) + 'bn';
+const fmtDate = s => new Date(s + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
+const shortDate = s => new Date(s + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
+const M = D.meta, S = D.summary, spot = M.spot;
+
+$('line').textContent = `${M.ticker} · spot ${money(spot)} · as of ${fmtDate(M.asof)} · ${M.source}`;
+$('title').textContent = M.headline;
+document.title = `${M.ticker} volatility dashboard`;
+if (M.simulated) {
+  const w = $('warn'); w.hidden = false;
+  w.innerHTML = '<b>Simulated chain.</b> These quotes come from a known synthetic surface with bid/ask noise, so the solver has something to recover. For real quotes run <code>python build.py --ticker SPY</code> on your own machine.';
+}
+
+const kpis = [
+  [money(spot), 'Spot'],
+  [pct(S.atm30), '30D ATM implied vol'],
+  [vp(S.rr30), '30D 25Δ risk reversal, vols'],
+  [vp(S.bf30, 2), '30D 25Δ butterfly, vols'],
+  [vp(S.slope), 'Term slope 90D − 30D, vols'],
+  ['±' + pct(S.move30), '30D expected move'],
+  [bn(S.net_gex), 'Net dealer gamma per 1% move'],
+  [S.flip == null ? 'none' : money(S.flip, 0), 'Gamma flip level'],
+];
+$('kpis').innerHTML = kpis.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+
+// ---- table
+const E = D.expiries;
+let focus = E.reduce((b, e, i) => Math.abs(e.dte - 30) < Math.abs(E[b].dte - 30) ? i : b, 0);
+let xKey = 'kf';
+try { const s = localStorage.getItem('voldash-x'); if (['kf', 'strike', 'delta'].includes(s)) xKey = s; } catch (e) {}
+const cls = x => x == null ? '' : x < 0 ? 'neg' : 'pos';
+function table() {
+  $('tbl').innerHTML = '<thead><tr><th>Expiry</th><th>DTE</th><th>Forward</th><th>ATM IV</th><th>25Δ put</th><th>25Δ call</th><th>RR</th><th>BF</th><th>Straddle</th><th>Move</th></tr></thead><tbody>' +
+    E.map((e, i) => `<tr class="${i === focus ? 'on' : ''}"><td>${esc(fmtDate(e.expiry))}</td><td>${e.dte}</td><td>${money(e.forward)}</td><td>${pct(e.atm_iv)}</td><td>${pct(e.put25_iv)}</td><td>${pct(e.call25_iv)}</td><td class="${cls(e.rr25)}">${vp(e.rr25)}</td><td>${vp(e.bf25, 2)}</td><td>${money(e.straddle)}</td><td>±${pct(e.move_pct)}</td></tr>`).join('') + '</tbody>';
+}
+function chips() {
+  $('chips').innerHTML = E.map((e, i) => `<button type="button" data-i="${i}" aria-pressed="${i === focus}">${esc(shortDate(e.expiry))} · ${e.dte}d</button>`).join('');
+  const e = E[focus];
+  const rows = [['Days to expiry', e.dte], ['Forward', money(e.forward)], ['ATM IV', pct(e.atm_iv)], ['25Δ put IV', pct(e.put25_iv)], ['25Δ call IV', pct(e.call25_iv)],
+    ['Risk reversal', vp(e.rr25) + ' vols'], ['Butterfly', vp(e.bf25, 2) + ' vols'], ['ATM straddle', money(e.straddle)], ['Expected move', '±' + pct(e.move_pct)]];
+  $('estat').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+}
+
+// ---- charts
+const col = n => getComputedStyle($('probe-' + n)).color;
+let C = {};
+const cfg = {responsive: true, displayModeBar: false};
+function base(extra = {}) {
+  const ax = () => ({gridcolor: C.grid, zerolinecolor: C.grid, linecolor: C.ink, tickfont: {size: 12, color: C.mute}, title: {font: {size: 13, color: C.mute}}, automargin: true});
+  return Object.assign({
+    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+    font: {family: 'Schibsted Grotesk, system-ui, sans-serif', color: C.ink, size: 13},
+    margin: {l: 52, r: 14, t: 10, b: 44}, showlegend: false, hovermode: 'closest',
+    hoverlabel: {font: {family: 'Schibsted Grotesk, system-ui, sans-serif'}},
+    xaxis: ax(), yaxis: ax(),
+  }, extra);
+}
+const logx = lay => Object.assign(lay.xaxis, {type: 'log', tickvals: [7, 14, 30, 60, 90, 180, 365], ticktext: ['1w', '2w', '1m', '2m', '3m', '6m', '1y'], title: {text: 'Time to expiry', font: {size: 13, color: C.mute}}});
+const xTitle = {kf: 'Strike / forward', strike: 'Strike', delta: 'Call delta (N(d1))'};
+const xs = (s, k) => k === 'kf' ? s.kf.map(v => v * 100) : s[k];
+
+function smile() {
+  const tr = [];
+  D.smiles.forEach((s, i) => { if (i !== focus) tr.push({x: xs(s, xKey), y: s.iv.map(v => v * 100), mode: 'lines', line: {color: C.grid, width: 1.5}, hoverinfo: 'skip'}); });
+  const s = D.smiles[focus], x = xs(s, xKey);
+  tr.push({x: x.concat([...x].reverse()), y: s.iva.map(v => v * 100).concat([...s.ivb].reverse().map(v => v == null ? null : v * 100)), fill: 'toself', fillcolor: C.em, opacity: .2, line: {width: 0}, hoverinfo: 'skip', mode: 'lines'});
+  ['P', 'C'].forEach(t => {
+    const idx = s.type.map((v, i) => v === t ? i : -1).filter(i => i >= 0);
+    tr.push({x: idx.map(i => x[i]), y: idx.map(i => s.iv[i] * 100), mode: 'lines+markers', line: {color: t === 'C' ? C.em : C.pk, width: 2.5}, marker: {size: 5},
+      customdata: idx.map(i => [s.strike[i], s.delta[i], s.ivb[i] == null ? null : s.ivb[i] * 100, s.iva[i] * 100]),
+      hovertemplate: `${t === 'C' ? 'Call' : 'Put'} %{customdata[0]}<br>IV %{y:.2f}% (bid %{customdata[2]:.2f} / ask %{customdata[3]:.2f})<br>N(d1) %{customdata[1]:.2f}<extra></extra>`});
+  });
+  const lay = base();
+  lay.xaxis.title.text = xTitle[xKey]; lay.yaxis.title.text = 'Implied vol, %';
+  if (xKey === 'delta') lay.xaxis.autorange = 'reversed';
+  const pad = s.iv.map(v => v * 100), lo = Math.min(...pad), hi = Math.max(...pad);
+  lay.yaxis.range = [Math.max(0, lo - 3), hi + 4];
+  const xr = x.filter(v => v != null); lay.xaxis.range = xKey === 'delta' ? [1, 0] : [Math.min(...xr), Math.max(...xr)];
+  const ref = xKey === 'kf' ? 100 : xKey === 'strike' ? E[focus].forward : 0.5;
+  lay.shapes = [{type: 'line', x0: ref, x1: ref, yref: 'paper', y0: 0, y1: 1, line: {color: C.mute, width: 1, dash: 'dot'}}];
+  Plotly.react('smile', tr, lay, cfg);
+}
+
+function term() {
+  const x = E.map(e => e.dte);
+  const lay = base({hovermode: 'x unified'});
+  logx(lay); lay.showlegend = true; lay.legend = {orientation: 'h', y: 1.1, x: 0, font: {size: 13}};
+  lay.yaxis.title.text = 'ATM IV, %';
+  lay.yaxis2 = {overlaying: 'y', side: 'right', showgrid: false, tickfont: {size: 12, color: C.mute}, title: {text: 'Expected move, %', font: {size: 13, color: C.mute}}, automargin: true, rangemode: 'tozero'};
+  lay.margin.r = 52;
+  Plotly.react('term', [
+    {x, y: E.map(e => e.move_pct * 100), yaxis: 'y2', mode: 'lines+markers', line: {color: C.em, width: 2, dash: 'dash'}, marker: {size: 5}, name: 'Expected move', hovertemplate: '±%{y:.2f}%'},
+    {x, y: E.map(e => e.atm_iv * 100), mode: 'lines+markers', line: {color: C.ink, width: 2.5}, marker: {size: 7}, name: 'ATM IV', hovertemplate: '%{y:.2f}%'},
+  ], lay, cfg);
+}
+
+function skew() {
+  const x = E.map(e => e.dte);
+  const lay = base({hovermode: 'x unified', showlegend: true, legend: {orientation: 'h', y: 1.08, x: 0, font: {size: 13}}});
+  logx(lay); lay.yaxis.title.text = 'Vol points';
+  Plotly.react('skew', [
+    {x, y: E.map(e => e.rr25 * 100), mode: 'lines+markers', name: '25Δ risk reversal', line: {color: C.pk, width: 2.5}, hovertemplate: '%{y:.2f}'},
+    {x, y: E.map(e => e.bf25 * 100), mode: 'lines+markers', name: '25Δ butterfly', line: {color: C.em, width: 2.5}, hovertemplate: '%{y:.2f}'},
+  ], lay, cfg);
+}
+
+function surf() {
+  const sf = D.surface;
+  const ax = t => ({title: {text: t, font: {size: 12, color: C.mute}}, gridcolor: C.grid, tickfont: {size: 11, color: C.mute}, backgroundcolor: 'rgba(0,0,0,0)', showbackground: false});
+  Plotly.react('surf', [{type: 'surface', x: sf.d, y: sf.dte, z: sf.z.map(r => r.map(v => v == null ? null : v * 100)),
+    colorscale: [[0, C.em], [0.5, C.grid], [1, C.pk]], showscale: false, connectgaps: false,
+    hovertemplate: 'N(d1) %{x:.2f}<br>%{y} days<br>IV %{z:.2f}%<extra></extra>',
+    contours: {z: {show: true, usecolormap: true, width: 1, project: {z: false}}}}],
+  base({margin: {l: 0, r: 0, t: 0, b: 0}, scene: {xaxis: {...ax('Call delta'), autorange: 'reversed'}, yaxis: ax('Days'), zaxis: ax('IV, %'), camera: {eye: {x: 1.7, y: -1.4, z: 0.75}}, aspectmode: 'manual', aspectratio: {x: 1.4, y: 1.2, z: 0.7}}}), cfg);
+}
+
+function gex() {
+  const g = D.gex;
+  const lay = base();
+  lay.xaxis.title.text = 'Strike'; lay.yaxis.title.text = '$bn per 1% move';
+  lay.shapes = [{type: 'line', x0: spot, x1: spot, yref: 'paper', y0: 0, y1: 1, line: {color: C.ink, width: 1.5}}];
+  lay.annotations = [{x: spot, yref: 'paper', y: 1, text: 'spot', showarrow: false, xanchor: 'right', xshift: -4, font: {size: 12, color: C.mute}}];
+  if (S.flip != null) {
+    lay.shapes.push({type: 'line', x0: S.flip, x1: S.flip, yref: 'paper', y0: 0, y1: 1, line: {color: C.pk, width: 1.5, dash: 'dash'}});
+    lay.annotations.push({x: S.flip, yref: 'paper', y: 1, text: 'flip', showarrow: false, xanchor: 'left', xshift: 4, font: {size: 12, color: C.pk}});
+  }
+  Plotly.react('gex', [{x: g.strike, y: g.gex.map(v => v / 1e9), type: 'bar', marker: {color: g.gex.map(v => v >= 0 ? C.em : C.pk)}, hovertemplate: 'Strike %{x}<br>%{y:.3f}bn<extra></extra>'}], lay, cfg);
+}
+
+function prof() {
+  const p = D.profile;
+  const lay = base({hovermode: 'x unified'});
+  lay.xaxis.title.text = 'Hypothetical spot'; lay.yaxis.title.text = '$bn per 1% move';
+  lay.shapes = [{type: 'line', x0: spot, x1: spot, yref: 'paper', y0: 0, y1: 1, line: {color: C.ink, width: 1.5}},
+    {type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 0, y1: 0, line: {color: C.mute, width: 1}}];
+  const y = p.gex.map(v => v / 1e9);
+  Plotly.react('prof', [
+    {x: p.spot, y: y.map(v => Math.max(v, 0)), fill: 'tozeroy', mode: 'none', fillcolor: C.em, opacity: .35, hoverinfo: 'skip'},
+    {x: p.spot, y: y.map(v => Math.min(v, 0)), fill: 'tozeroy', mode: 'none', fillcolor: C.pk, opacity: .35, hoverinfo: 'skip'},
+    {x: p.spot, y, mode: 'lines', line: {color: C.ink, width: 2}, hovertemplate: 'Spot %{x:.2f}<br>%{y:.2f}bn<extra></extra>'},
+  ], lay, cfg);
+}
+
+function oi() {
+  const g = D.gex;
+  const lay = base({barmode: 'relative', showlegend: true, legend: {orientation: 'h', y: 1.1, x: 0}});
+  lay.xaxis.title.text = 'Strike'; lay.yaxis.title.text = 'Contracts';
+  lay.shapes = [{type: 'line', x0: spot, x1: spot, yref: 'paper', y0: 0, y1: 1, line: {color: C.ink, width: 1.5}}];
+  Plotly.react('oi', [
+    {x: g.strike, y: g.call_oi, type: 'bar', name: 'Call OI', marker: {color: C.em}, hovertemplate: 'Strike %{x}<br>%{y:,.0f} calls<extra></extra>'},
+    {x: g.strike, y: g.put_oi.map(v => -v), type: 'bar', name: 'Put OI', marker: {color: C.pk}, customdata: g.put_oi, hovertemplate: 'Strike %{x}<br>%{customdata:,.0f} puts<extra></extra>'},
+  ], lay, cfg);
+}
+
+function all() {
+  if (!window.Plotly) { document.querySelectorAll('.fig>div').forEach(d => d.innerHTML = '<p class="loading">The chart library could not load.</p>'); return; }
+  C = {ink: col('ink'), mute: col('mute'), grid: col('grid'), em: col('em'), pk: col('pk'), emink: col('emink')};
+  smile(); term(); skew(); surf(); gex(); prof(); oi();
+}
+function setFocus(i) { focus = i; chips(); table(); if (window.Plotly) smile(); }
+
+$('chips').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) setFocus(+b.dataset.i); });
+$('chips').addEventListener('keydown', ev => {
+  if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+  setFocus(Math.max(0, Math.min(E.length - 1, focus + (ev.key === 'ArrowRight' ? 1 : -1))));
+  $('chips').querySelector(`[data-i="${focus}"]`).focus();
+});
+$('axis').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  xKey = b.dataset.x; try { localStorage.setItem('voldash-x', xKey); } catch (e) {}
+  $('axis').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  smile();
+});
+$('axis').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.x === xKey));
+
+chips(); table(); all();
+const themeObs = new MutationObserver(all);
+themeObs.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', all);
+}
+</script>
+</body>
+</html>
