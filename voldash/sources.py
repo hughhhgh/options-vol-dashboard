@@ -33,8 +33,13 @@ def _pick_expiries(expiries: list[dt.date], asof: dt.date, max_n: int) -> list[d
         return exps
     dte = np.array([(e - asof).days for e in exps], float)
     targets = np.geomspace(dte.min(), dte.max(), max_n)
-    picked = {exps[int(np.argmin(np.abs(np.log(dte / t))))] for t in targets}
-    return sorted(picked)
+    # Greedy: each target takes the nearest expiry not already taken, so two
+    # targets that land on the same date don't silently cost an expiry.
+    free = np.ones(len(exps), bool)
+    for t in targets:
+        dist = np.where(free, np.abs(np.log(dte / t)), np.inf)
+        free[int(np.argmin(dist))] = False
+    return [e for e, f in zip(exps, free) if not f]
 
 
 # --------------------------------------------------------------------- live
@@ -92,8 +97,9 @@ def simulated(asof: dt.date | None = None, spot: float = 600.0, r: float = 0.04,
     for days in (3, 7, 14, 21, 30, 45, 60, 90, 120, 180, 270, 365):
         d = asof + dt.timedelta(days=days)
         d += dt.timedelta(days=(4 - d.weekday()) % 7)      # roll to Friday
-        if d not in expiries:
-            expiries.append(d)
+        while d in expiries:                                # e.g. 3d and 7d share a Friday
+            d += dt.timedelta(days=7)
+        expiries.append(d)
 
     rows = []
     for exp in expiries:
