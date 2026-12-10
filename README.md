@@ -65,4 +65,4 @@ options, put-call parity, and Greeks against finite differences.
 
 - yfinance quotes are delayed and sometimes stale or missing outside market hours. Run it during the session for clean smiles.
 - European-style pricing. For single stocks with American options, early exercise adds a small bias to deep ITM quotes; using OTM quotes only keeps that effect small.
-- The gamma exposure sign convention assumes customers are long calls and long puts. Real dealer positioning is not public.
+- The gamma exposure sign convention assumes dealers are long calls and short puts (customers sell calls and buy puts), so calls count + and puts −. Real dealer positioning is not public.
