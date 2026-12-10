@@ -1,10 +1,11 @@
 import datetime as dt
+import re
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from voldash import analytics, blackscholes as bs, sources
+from voldash import analytics, blackscholes as bs, report, sources
 
 ASOF = dt.date(2026, 12, 10)
 
@@ -110,3 +111,35 @@ def test_pick_expiries_spreads_out_long_lists():
     exps = [ASOF + dt.timedelta(days=d) for d in range(1, 400, 3)]
     picked = sources._pick_expiries(exps, ASOF, 10)
     assert 5 <= len(picked) <= 10 and picked == sorted(picked)
+
+
+FAKE_PLOTLY = "/**\n* plotly.js v2.35.2\n*/\nwindow.Plotly={newPlot(){}};// </script> inside a string\n"
+
+
+def test_default_render_uses_cdn(demo, tmp_path):
+    html = report.render(demo, tmp_path / "d.html").read_text(encoding="utf-8")
+    assert "cdn.plot.ly/plotly-2.35.2.min.js" in html
+    assert "fonts.googleapis.com" in html
+    assert "<!--__" not in html and "/*__DATA__*/" not in html
+
+
+def test_offline_render_has_no_network_references(demo, tmp_path):
+    js = tmp_path / "plotly.min.js"
+    js.write_text(FAKE_PLOTLY, encoding="utf-8")
+    html = report.render(demo, tmp_path / "d.html", offline=True,
+                         plotly_path=js).read_text(encoding="utf-8")
+    assert "window.Plotly" in html and "@font-face" in html
+    assert re.search(r'(src|href)\s*=\s*"https?:', html) is None
+    assert "url(http" not in html
+    # the embedded script cannot close its own <script> tag early
+    assert html.lower().count("</script>") == html.lower().count("<script")
+
+
+def test_offline_rejects_wrong_plotly(tmp_path):
+    bad = tmp_path / "x.js"
+    bad.write_text("/* plotly.js v3.0.1 */", encoding="utf-8")
+    with pytest.raises(report.OfflineError):
+        report.plotly_js(bad)
+    bad.write_text("console.log(1)", encoding="utf-8")
+    with pytest.raises(report.OfflineError):
+        report.plotly_js(bad)

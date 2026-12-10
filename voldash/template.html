@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <meta name="claude:search" content="An options volatility dashboard: implied-volatility smiles by expiry, ATM term structure, 25-delta risk reversal and butterfly, a 3D vol surface, dealer gamma exposure by strike and open interest. Laid out as ruled panels in white, emerald and pale pink, like a printed medicine box. Similar to a trading desk vol monitor or an options analytics screen.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<!--__FONTS__-->
 <style>
 /* VOICE: a trading-desk monitor, terse and exact; the finding is the title.
    IDEA: a printed medicine box: the page is cut into ruled rectangles, each panel one dose of information.
@@ -139,7 +138,7 @@ python build.py --csv my_chain.csv --ticker XYZ --spot 123.45</code></pre>
 </div>
 <i id="probe-ink" style="color:var(--ink)" hidden></i><i id="probe-mute" style="color:var(--mute)" hidden></i><i id="probe-grid" style="color:var(--grid)" hidden></i><i id="probe-em" style="color:var(--em)" hidden></i><i id="probe-pk" style="color:var(--pk)" hidden></i><i id="probe-emink" style="color:var(--emink)" hidden></i>
 <script type="application/json" id="data">/*__DATA__*/</script>
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<!--__PLOTLY__-->
 <script>
 {
 const D = JSON.parse(document.getElementById('data').textContent);

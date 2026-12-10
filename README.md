@@ -9,7 +9,9 @@ Turns a raw option chain (bid/ask quotes) into a one-page volatility monitor:
 - **Dealer gamma exposure** by strike, the gamma profile across spot levels, and the gamma flip level
 - **Open interest** by strike, plus an expiry summary table
 
-The output is a single self-contained HTML file.
+The output is a single HTML file. By default it loads Plotly.js and the Schibsted Grotesk
+font from public CDNs, so it needs a network connection to draw the charts. Build with
+`--offline` to embed both and get a file that opens anywhere with no network (see below).
 
 ## Quick start
 
@@ -27,6 +29,19 @@ python -m pytest -q
 
 Options: `--rate` (risk-free rate, default 0.04), `--expiries` (how many live expiries to load,
 spaced evenly in log time, default 12), `--out`.
+
+## Offline dashboards
+
+```bash
+pip install "plotly==5.24.1"           # ships Plotly.js 2.35.2, the version the page is written for
+python build.py --offline              # embeds Plotly.js and the font
+python build.py --plotly-js path/to/plotly-2.35.2.min.js   # or embed a copy you already have
+```
+
+The offline file is about 4.7 MB instead of about 90 KB, makes no network requests, and can be
+emailed, archived or opened on a machine with no internet. The font comes from
+`voldash/fonts/` (SIL Open Font License, see `voldash/fonts/OFL.txt`). Only Plotly.js 2.x is
+accepted, because 3.x drops APIs the page uses.
 
 ## Method
 
@@ -48,8 +63,9 @@ voldash/
   blackscholes.py   pricing, Greeks, implied-vol solver (numpy, vectorised)
   sources.py        yfinance, CSV and simulated chain loaders -> one normalised table
   analytics.py      forwards, smiles, skew metrics, surface grid, gamma exposure
-  report.py         payload + HTML rendering
+  report.py         payload + HTML rendering, CDN or embedded (--offline) assets
   template.html     the dashboard page (Plotly.js)
+  fonts/            Schibsted Grotesk (latin subset, OFL) for offline builds
 build.py            command line
 tests/              round-trip, parity, finite-difference Greeks, surface recovery
 ```
